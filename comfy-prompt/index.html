@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ComfyUI 프롬프트 생성기</title>
+  <meta name="theme-color" content="#18181b" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181b;
+      --surface2: #1f1f24;
+      --surface3: #27272d;
+      --line: #2e2e36;
+      --ink: #f4f4f5;
+      --muted: #71717a;
+      --accent: #a855f7;
+      --accent2: #7c3aed;
+      --accent-soft: rgba(168,85,247,0.12);
+      --sfw: #22c55e;
+      --sfw-soft: rgba(34,197,94,0.12);
+      --nsfw: #f43f5e;
+      --nsfw-soft: rgba(244,63,94,0.12);
+      --warn: #f59e0b;
+      --shadow: 0 8px 32px rgba(0,0,0,0.5);
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace, sans-serif;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font: inherit; border: 0; cursor: pointer; }
+    input, select, textarea { font: inherit; }
+    a { color: inherit; }
+
+    /* Layout */
+    .app { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+    @media (max-width: 768px) { .app { grid-template-columns: 1fr; } }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface); border-right: 1px solid var(--line);
+      padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 20px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    }
+    .sidebar-title {
+      font-size: 15px; font-weight: 900; color: var(--accent); letter-spacing: 0.04em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label {
+      font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 0.08em;
+      text-transform: uppercase; margin-bottom: 8px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    input[type="text"], textarea, select {
+      background: var(--surface2); border: 1.5px solid var(--line);
+      color: var(--ink); border-radius: 8px; padding: 9px 11px;
+      font-size: 12.5px; outline: none; width: 100%;
+      transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag-pill {
+      background: var(--surface3); border: 1.5px solid var(--line);
+      color: var(--muted); border-radius: 999px; padding: 4px 10px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      transition: all 0.12s;
+    }
+    .tag-pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .tag-pill.sfw-active { background: var(--sfw-soft); border-color: var(--sfw); color: var(--sfw); }
+    .tag-pill.nsfw-active { background: var(--nsfw-soft); border-color: var(--nsfw); color: var(--nsfw); }
+
+    /* Main */
+    .main { display: flex; flex-direction: column; }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex; border-bottom: 1px solid var(--line);
+      background: var(--surface); padding: 0 24px;
+      position: sticky; top: 0; z-index: 10;
+      gap: 4px;
+    }
+    .tab {
+      padding: 16px 20px; font-size: 13px; font-weight: 800;
+      color: var(--muted); background: transparent; border-bottom: 2.5px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab.sfw.active { color: var(--sfw); border-bottom-color: var(--sfw); }
+    .tab.nsfw.active { color: var(--nsfw); border-bottom-color: var(--nsfw); }
+    .tab.char.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Tab content */
+    .tab-content { display: none; padding: 24px; flex-direction: column; gap: 20px; }
+    .tab-content.active { display: flex; }
+
+    /* Builder sections */
+    .builder-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px;
+    }
+    .builder-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .builder-card-title {
+      font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0.06em;
+      text-transform: uppercase; display: flex; align-items: center; gap: 6px;
+    }
+    .select-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--surface2); border: 1.5px solid var(--line);
+      color: var(--muted); border-radius: 8px; padding: 6px 11px;
+      font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.12s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--ink); }
+    .chip.selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .chip.sfw-sel { background: var(--sfw-soft); border-color: var(--sfw); color: var(--sfw); }
+    .chip.nsfw-sel { background: var(--nsfw-soft); border-color: var(--nsfw); color: var(--nsfw); }
+
+    /* Output */
+    .output-section {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .output-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+    }
+    .output-label { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em; }
+    .output-actions { display: flex; gap: 8px; }
+    .btn-copy {
+      background: var(--accent); color: #fff; border-radius: 8px;
+      padding: 7px 14px; font-size: 12px; font-weight: 800;
+      transition: opacity 0.15s;
+    }
+    .btn-copy:active { opacity: 0.7; }
+    .btn-copy.sfw { background: var(--sfw); }
+    .btn-copy.nsfw { background: var(--nsfw); }
+    .btn-copy.copied { background: var(--muted); }
+    .btn-regen {
+      background: var(--surface3); color: var(--ink); border-radius: 8px;
+      padding: 7px 14px; font-size: 12px; font-weight: 800; border: 1px solid var(--line);
+    }
+    .output-text {
+      padding: 14px 16px; font-size: 12px; font-family: 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
+      line-height: 1.7; color: #e2e8f0; min-height: 80px; white-space: pre-wrap; word-break: break-all;
+      background: #0d0d10;
+    }
+    .output-text .tag-pos { color: #86efac; }
+    .output-text .tag-neg { color: #fca5a5; }
+    .output-text .tag-lora { color: #c4b5fd; }
+    .output-text .tag-weight { color: #fcd34d; }
+
+    /* Settings panel */
+    .settings-row {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px;
+    }
+    .setting-item { display: flex; flex-direction: column; gap: 5px; }
+    .setting-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .setting-val {
+      background: var(--surface2); border: 1.5px solid var(--line); border-radius: 8px;
+      padding: 8px 10px; font-size: 12.5px; color: var(--ink);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .setting-val input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .setting-num { font-size: 12px; font-weight: 800; color: var(--accent); min-width: 28px; text-align: right; }
+
+    /* NSFW age gate */
+    .age-gate {
+      background: var(--surface); border: 1px solid var(--nsfw); border-radius: var(--radius);
+      padding: 28px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .age-gate-icon { font-size: 40px; }
+    .age-gate-title { font-size: 18px; font-weight: 900; color: var(--nsfw); }
+    .age-gate-sub { font-size: 13px; color: var(--muted); line-height: 1.6; max-width: 360px; }
+    .btn-confirm {
+      background: var(--nsfw); color: #fff; border-radius: 10px;
+      padding: 12px 28px; font-size: 14px; font-weight: 800;
+    }
+    .btn-confirm:active { opacity: 0.8; }
+
+    /* Char setup tab */
+    .char-grid { display: grid; gap: 16px; max-width: 640px; }
+    .comfy-tip {
+      background: var(--surface2); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px; font-size: 12px; color: var(--muted); line-height: 1.7;
+    }
+    .comfy-tip code {
+      background: var(--surface3); border-radius: 4px; padding: 2px 6px;
+      color: var(--accent); font-family: 'Fira Code', monospace; font-size: 11px;
+    }
+
+    .divider { height: 1px; background: var(--line); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--ink); color: var(--bg); border-radius: 999px;
+      padding: 10px 20px; font-size: 13px; font-weight: 800;
+      box-shadow: var(--shadow); z-index: 999; opacity: 0;
+      transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Mobile sidebar */
+    @media (max-width: 768px) {
+      .sidebar { height: auto; position: static; border-right: none; border-bottom: 1px solid var(--line); }
+      .app { grid-template-columns: 1fr; }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+
+    .badge {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: var(--nsfw-soft); color: var(--nsfw);
+    }
+    .badge.sfw { background: var(--sfw-soft); color: var(--sfw); }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR: Character Fixed Values -->
+  <aside class="sidebar">
+    <div class="sidebar-title">⚡ ComfyUI 프롬프트 생성기</div>
+
+    <div>
+      <div class="section-label">🧬 캐릭터 고정값</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field">
+          <label>LoRA 이름</label>
+          <input type="text" id="loraName" placeholder="예: my_char_v3" />
+        </div>
+        <div class="field">
+          <label>LoRA 강도</label>
+          <div class="setting-val">
+            <input type="range" id="loraWeight" min="0.1" max="1.5" step="0.05" value="0.85" oninput="document.getElementById('loraWeightVal').textContent=this.value" />
+            <span class="setting-num" id="loraWeightVal">0.85</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>IP-Adapter 경로 (선택)</label>
+          <input type="text" id="ipadapterPath" placeholder="예: /images/char_face.png" />
+        </div>
+        <div class="field">
+          <label>고정 캐릭터 태그</label>
+          <textarea id="charTags" placeholder="예: 1girl, blue hair, red eyes, ahoge, white skin" rows="3"></textarea>
+          <div class="hint">항상 positive에 포함될 태그</div>
+        </div>
+        <div class="field">
+          <label>고정 네거티브 태그</label>
+          <textarea id="negTags" placeholder="예: bad hands, extra fingers, blurry, lowres, worst quality" rows="3"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-label">⚙️ 기본 ComfyUI 세팅</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field">
+          <label>Checkpoint</label>
+          <input type="text" id="checkpoint" placeholder="예: animagine-xl-4.0.safetensors" />
+        </div>
+        <div class="field">
+          <label>Sampler</label>
+          <select id="sampler">
+            <option>euler_ancestral</option>
+            <option>dpmpp_2m_sde</option>
+            <option>dpmpp_2m</option>
+            <option>dpmpp_sde</option>
+            <option>uni_pc</option>
+            <option>ddim</option>
+            <option>lcm</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Scheduler</label>
+          <select id="scheduler">
+            <option>karras</option>
+            <option>normal</option>
+            <option>exponential</option>
+            <option>sgm_uniform</option>
+            <option>simple</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Steps</label>
+          <div class="setting-val">
+            <input type="range" id="steps" min="10" max="60" step="1" value="28" oninput="document.getElementById('stepsVal').textContent=this.value" />
+            <span class="setting-num" id="stepsVal">28</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>CFG Scale</label>
+          <div class="setting-val">
+            <input type="range" id="cfg" min="1" max="15" step="0.5" value="7" oninput="document.getElementById('cfgVal').textContent=this.value" />
+            <span class="setting-num" id="cfgVal">7</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-copy" style="margin-top:4px;" onclick="saveSettings()">💾 설정 저장</button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab char active" onclick="switchTab('char')">🧬 캐릭터 설정</button>
+      <button class="tab sfw" onclick="switchTab('sfw')">✅ SFW</button>
+      <button class="tab nsfw" onclick="switchTab('nsfw')">🔞 NSFW</button>
+    </div>
+
+    <!-- CHAR TAB -->
+    <div class="tab-content active" id="tab-char">
+      <div class="char-grid">
+        <div class="comfy-tip">
+          <strong style="color:var(--accent)">📌 사용 방법</strong><br><br>
+          1. 왼쪽 사이드바에 <strong>LoRA 이름</strong>과 <strong>고정 캐릭터 태그</strong>를 입력하세요.<br>
+          2. <strong>SFW / NSFW</strong> 탭에서 원하는 옵션을 선택하면 프롬프트가 자동 생성됩니다.<br>
+          3. 생성된 프롬프트를 복사해 ComfyUI의 <code>CLIP Text Encode (Positive/Negative)</code>에 붙여넣으세요.<br>
+          4. LoRA 노드에 <code>&lt;lora:이름:강도&gt;</code> 형식으로 추가하거나, 프롬프트에 자동 포함된 태그를 사용하세요.
+        </div>
+
+        <div class="comfy-tip">
+          <strong style="color:var(--warn)">⚡ 추천 ComfyUI 노드 구성</strong><br><br>
+          <code>Load Checkpoint</code> → <code>CLIP Text Encode (x2)</code> → <code>KSampler</code><br><br>
+          얼굴 고정을 위해: <code>IPAdapter</code> + <code>ControlNet (OpenPose/Depth)</code><br><br>
+          LoRA 사용 시: <code>Load LoRA</code> 노드를 Checkpoint와 KSampler 사이에 연결<br><br>
+          <strong>얼굴 일관성 팁:</strong> IP-Adapter FaceID 모델이 가장 효과적입니다.
+        </div>
+
+        <div class="comfy-tip">
+          <strong style="color:var(--sfw)">✅ SFW 탭</strong> — 의상, 배경, 포즈, 조명, 스타일 등 선택<br><br>
+          <strong style="color:var(--nsfw)">🔞 NSFW 탭</strong> — 성인 콘텐츠 프롬프트 빌더 (연령 확인 필요)
+        </div>
+      </div>
+    </div>
+
+    <!-- SFW TAB -->
+    <div class="tab-content" id="tab-sfw">
+      <!-- Options grid -->
+      <div class="builder-grid">
+
+        <div class="builder-card">
+          <div class="builder-card-title">🎨 아트 스타일</div>
+          <div class="select-chips" id="sfw-style">
+            <div class="chip" data-group="style" data-val="anime style">애니</div>
+            <div class="chip" data-group="style" data-val="illustration, painterly">일러스트</div>
+            <div class="chip" data-group="style" data-val="3d render, cgi">3D CG</div>
+            <div class="chip" data-group="style" data-val="realistic, photorealistic">실사</div>
+            <div class="chip" data-group="style" data-val="manhwa style, korean webtoon">웹툰</div>
+            <div class="chip" data-group="style" data-val="watercolor, soft shading">수채화</div>
+            <div class="chip" data-group="style" data-val="chibi, super deformed, cute">치비</div>
+            <div class="chip" data-group="style" data-val="pixel art, 16bit">픽셀아트</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">👗 의상</div>
+          <div class="select-chips" id="sfw-outfit">
+            <div class="chip" data-group="outfit" data-val="school uniform, seifuku">교복</div>
+            <div class="chip" data-group="outfit" data-val="casual clothes, hoodie, jeans">캐주얼</div>
+            <div class="chip" data-group="outfit" data-val="maid outfit, maid headdress">메이드</div>
+            <div class="chip" data-group="outfit" data-val="sundress, floral dress, summer">원피스</div>
+            <div class="chip" data-group="outfit" data-val="gothic lolita, black dress">고딕</div>
+            <div class="chip" data-group="outfit" data-val="idol costume, stage outfit">아이돌</div>
+            <div class="chip" data-group="outfit" data-val="office lady, business suit">오피스</div>
+            <div class="chip" data-group="outfit" data-val="sportswear, gym clothes">스포츠</div>
+            <div class="chip" data-group="outfit" data-val="kimono, traditional japanese">기모노</div>
+            <div class="chip" data-group="outfit" data-val="hanbok, traditional korean">한복</div>
+            <div class="chip" data-group="outfit" data-val="swimsuit, bikini">수영복</div>
+            <div class="chip" data-group="outfit" data-val="nurse uniform">너스</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">🌄 배경 / 장소</div>
+          <div class="select-chips" id="sfw-bg">
+            <div class="chip" data-group="bg" data-val="simple background, white background">심플 배경</div>
+            <div class="chip" data-group="bg" data-val="classroom, school">교실</div>
+            <div class="chip" data-group="bg" data-val="bedroom, cozy room, bed">침실</div>
+            <div class="chip" data-group="bg" data-val="cafe, coffee shop, window light">카페</div>
+            <div class="chip" data-group="bg" data-val="cherry blossom, park, spring">벚꽃 공원</div>
+            <div class="chip" data-group="bg" data-val="beach, ocean, sunset, summer">해변</div>
+            <div class="chip" data-group="bg" data-val="night city, neon lights, cyberpunk">야경 도시</div>
+            <div class="chip" data-group="bg" data-val="forest, nature, trees, sunlight">숲</div>
+            <div class="chip" data-group="bg" data-val="library, books, reading">도서관</div>
+            <div class="chip" data-group="bg" data-val="rooftop, city view, blue sky">옥상</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">💃 포즈 / 구도</div>
+          <div class="select-chips" id="sfw-pose">
+            <div class="chip" data-group="pose" data-val="portrait, upper body, looking at viewer">상반신 정면</div>
+            <div class="chip" data-group="pose" data-val="full body, standing">전신 서있기</div>
+            <div class="chip" data-group="pose" data-val="sitting, knees up">앉아있기</div>
+            <div class="chip" data-group="pose" data-val="lying on back, lying down">누워있기</div>
+            <div class="chip" data-group="pose" data-val="from above, bird's eye view">내려다보기</div>
+            <div class="chip" data-group="pose" data-val="from below, looking up">올려다보기</div>
+            <div class="chip" data-group="pose" data-val="side view, profile">옆모습</div>
+            <div class="chip" data-group="pose" data-val="from behind, back view">뒷모습</div>
+            <div class="chip" data-group="pose" data-val="selfie, close up face">셀카</div>
+            <div class="chip" data-group="pose" data-val="running, dynamic pose">달리기</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">💡 조명 / 분위기</div>
+          <div class="select-chips" id="sfw-light">
+            <div class="chip" data-group="light" data-val="soft lighting, warm light">소프트</div>
+            <div class="chip" data-group="light" data-val="golden hour, sunset light">골든아워</div>
+            <div class="chip" data-group="light" data-val="moonlight, night, dark ambient">달빛</div>
+            <div class="chip" data-group="light" data-val="neon lighting, colorful lights">네온</div>
+            <div class="chip" data-group="light" data-val="studio lighting, professional">스튜디오</div>
+            <div class="chip" data-group="light" data-val="backlit, rim light, silhouette">역광</div>
+            <div class="chip" data-group="light" data-val="rainy, wet, rain drops">비오는날</div>
+            <div class="chip" data-group="light" data-val="snowy, winter, snowflakes">눈오는날</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">😊 표정 / 감정</div>
+          <div class="select-chips" id="sfw-expr">
+            <div class="chip" data-group="expr" data-val="smile, happy">미소</div>
+            <div class="chip" data-group="expr" data-val="serious, cool expression">진지한</div>
+            <div class="chip" data-group="expr" data-val="blush, embarrassed, shy">부끄러운</div>
+            <div class="chip" data-group="expr" data-val="sad, teary eyes, crying">슬픈</div>
+            <div class="chip" data-group="expr" data-val="surprised, shocked, open mouth">놀란</div>
+            <div class="chip" data-group="expr" data-val="wink, playful">윙크</div>
+            <div class="chip" data-group="expr" data-val="sleeping, eyes closed, peaceful">자는</div>
+            <div class="chip" data-group="expr" data-val="pout, angry, annoyed">삐진</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">✨ 화질 부스터</div>
+          <div class="select-chips" id="sfw-quality">
+            <div class="chip selected sfw-sel" data-group="quality" data-val="masterpiece">masterpiece</div>
+            <div class="chip selected sfw-sel" data-group="quality" data-val="best quality">best quality</div>
+            <div class="chip selected sfw-sel" data-group="quality" data-val="highres">highres</div>
+            <div class="chip" data-group="quality" data-val="ultra detailed">ultra detailed</div>
+            <div class="chip" data-group="quality" data-val="sharp focus">sharp focus</div>
+            <div class="chip" data-group="quality" data-val="8k wallpaper">8k</div>
+            <div class="chip" data-group="quality" data-val="cinematic composition">시네마틱</div>
+            <div class="chip" data-group="quality" data-val="depth of field, bokeh">아웃포커스</div>
+          </div>
+        </div>
+
+        <div class="builder-card">
+          <div class="builder-card-title">✏️ 추가 태그 (직접 입력)</div>
+          <textarea id="sfw-extra" placeholder="추가로 넣고 싶은 태그를 쉼표로 구분해서 입력하세요" rows="3" style="font-size:12px;"></textarea>
+        </div>
+
+      </div>
+
+      <!-- Output -->
+      <div class="output-section">
+        <div class="output-header">
+          <div class="output-label">✅ POSITIVE PROMPT</div>
+          <div class="output-actions">
+            <button class="btn-regen" onclick="generateSFW()">🔄 재생성</button>
+            <button class="btn-copy sfw" id="copyPosSfw" onclick="copyText('sfw-pos-out', 'copyPosSfw')">복사</button>
+          </div>
+        </div>
+        <div class="output-text" id="sfw-pos-out">← 왼쪽에서 옵션을 선택하면 프롬프트가 생성됩니다</div>
+      </div>
+
+      <div class="output-section">
+        <div class="output-header">
+          <div class="output-label">❌ NEGATIVE PROMPT</div>
+          <div class="output-actions">
+            <button class="btn-copy sfw" id="copyNegSfw" onclick="copyText('sfw-neg-out', 'copyNegSfw')">복사</button>
+          </div>
+        </div>
+        <div class="output-text" id="sfw-neg-out">—</div>
+      </div>
+
+      <div class="output-section">
+        <div class="output-header">
+          <div class="output-label">⚙️ 추천 ComfyUI 세팅</div>
+          <div class="output-actions">
+            <button class="btn-copy" id="copySettingSfw" onclick="copyText('sfw-setting-out', 'copySettingSfw')">복사</button>
+          </div>
+        </div>
+        <div class="output-text" id="sfw-setting-out">—</div>
+      </div>
+
+    </div>
+
+    <!-- NSFW TAB -->
+    <div class="tab-content" id="tab-nsfw">
+
+      <!-- Age gate -->
+      <div class="age-gate" id="ageGate">
+        <div class="age-gate-icon">🔞</div>
+        <div class="age-gate-title">성인 인증 필요</div>
+        <div class="age-gate-sub">
+          이 섹션은 성인(만 19세 이상) 전용 콘텐츠 프롬프트를 생성합니다.<br>
+          생성된 프롬프트는 <strong>가상 캐릭터 이미지 생성</strong> 목적으로만 사용하세요.<br>
+          실제 인물 또는 미성년자 관련 콘텐츠 생성은 절대 금지됩니다.
+        </div>
+        <button class="btn-confirm" onclick="confirmAge()">만 19세 이상입니다 — 입장하기</button>
+      </div>
+
+      <!-- NSFW builder (hidden until age confirmed) -->
+      <div id="nsfwBuilder" style="display:none;flex-direction:column;gap:20px;">
+
+        <div class="builder-grid">
+
+          <div class="builder-card">
+            <div class="builder-card-title">🎨 아트 스타일</div>
+            <div class="select-chips" id="nsfw-style">
+              <div class="chip" data-group="n-style" data-val="anime style, hentai art style">애니/헨타이</div>
+              <div class="chip" data-group="n-style" data-val="realistic, photorealistic">실사</div>
+              <div class="chip" data-group="n-style" data-val="3d render, cgi render">3D CG</div>
+              <div class="chip" data-group="n-style" data-val="illustration, painterly">일러스트</div>
+              <div class="chip" data-group="n-style" data-val="manhwa style">웹툰</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">🌡️ 수위</div>
+            <div class="select-chips" id="nsfw-level">
+              <div class="chip" data-group="n-level" data-val="suggestive, implied nudity">암시적</div>
+              <div class="chip" data-group="n-level" data-val="topless, nude upper body">상반신 노출</div>
+              <div class="chip" data-group="n-level" data-val="nude, naked body">전라</div>
+              <div class="chip" data-group="n-level" data-val="explicit, nsfw">익스플리싯</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">👗 의상 / 속옷</div>
+            <div class="select-chips" id="nsfw-outfit">
+              <div class="chip" data-group="n-outfit" data-val="lingerie, bra and panties">란제리</div>
+              <div class="chip" data-group="n-outfit" data-val="see-through clothes, sheer fabric">시스루</div>
+              <div class="chip" data-group="n-outfit" data-val="bikini, micro bikini">비키니</div>
+              <div class="chip" data-group="n-outfit" data-val="torn clothes, damaged clothing">찢어진 옷</div>
+              <div class="chip" data-group="n-outfit" data-val="naked apron, nude apron">나체 앞치마</div>
+              <div class="chip" data-group="n-outfit" data-val="bunny suit, playboy bunny">버니슈트</div>
+              <div class="chip" data-group="n-outfit" data-val="school swimsuit, competition swimsuit">스쿨 수영복</div>
+              <div class="chip" data-group="n-outfit" data-val="latex outfit, bondage">라텍스</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">💃 포즈</div>
+            <div class="select-chips" id="nsfw-pose">
+              <div class="chip" data-group="n-pose" data-val="lying on back, looking at viewer">누워서 정면</div>
+              <div class="chip" data-group="n-pose" data-val="on all fours">포복자세</div>
+              <div class="chip" data-group="n-pose" data-val="spread legs, sitting">다리 벌리고 앉기</div>
+              <div class="chip" data-group="n-pose" data-val="from behind, ass visible">뒤에서</div>
+              <div class="chip" data-group="n-pose" data-val="kneeling, submissive">무릎 꿇기</div>
+              <div class="chip" data-group="n-pose" data-val="standing, full body, hands on hips">서있기</div>
+              <div class="chip" data-group="n-pose" data-val="pinned down, against wall">벽에 기대기</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">😳 표정</div>
+            <div class="select-chips" id="nsfw-expr">
+              <div class="chip" data-group="n-expr" data-val="ahegao, rolling eyes, pleasure">아헤가오</div>
+              <div class="chip" data-group="n-expr" data-val="blush, embarrassed, aroused">부끄러워하는</div>
+              <div class="chip" data-group="n-expr" data-val="seductive smile, alluring">유혹적인</div>
+              <div class="chip" data-group="n-expr" data-val="moaning, open mouth, ecstasy">황홀한</div>
+              <div class="chip" data-group="n-expr" data-val="shy, hiding face">수줍어하는</div>
+              <div class="chip" data-group="n-expr" data-val="dominant, confident">지배적인</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">🌄 배경</div>
+            <div class="select-chips" id="nsfw-bg">
+              <div class="chip" data-group="n-bg" data-val="bedroom, bed, sheets">침실</div>
+              <div class="chip" data-group="n-bg" data-val="bathroom, shower, wet">욕실</div>
+              <div class="chip" data-group="n-bg" data-val="simple background, white background">심플 배경</div>
+              <div class="chip" data-group="n-bg" data-val="outdoor, nature, forest">야외</div>
+              <div class="chip" data-group="n-bg" data-val="classroom, school setting">교실</div>
+              <div class="chip" data-group="n-bg" data-val="locker room">락커룸</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">🎭 행위 (선택)</div>
+            <div class="select-chips" id="nsfw-act">
+              <div class="chip" data-group="n-act" data-val="solo, masturbation">솔로</div>
+              <div class="chip" data-group="n-act" data-val="sex, vaginal, intercourse">성행위</div>
+              <div class="chip" data-group="n-act" data-val="oral, fellatio">구강</div>
+              <div class="chip" data-group="n-act" data-val="breast grab, groping">가슴 만지기</div>
+              <div class="chip" data-group="n-act" data-val="fingering, touching">손으로</div>
+              <div class="chip" data-group="n-act" data-val="anal, rear entry">애널</div>
+              <div class="chip" data-group="n-act" data-val="creampie, cum inside">크림파이</div>
+              <div class="chip" data-group="n-act" data-val="yuri, girl on girl, lesbian">유리</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">✨ 화질</div>
+            <div class="select-chips" id="nsfw-quality">
+              <div class="chip selected nsfw-sel" data-group="n-quality" data-val="masterpiece">masterpiece</div>
+              <div class="chip selected nsfw-sel" data-group="n-quality" data-val="best quality">best quality</div>
+              <div class="chip selected nsfw-sel" data-group="n-quality" data-val="highres">highres</div>
+              <div class="chip" data-group="n-quality" data-val="ultra detailed">ultra detailed</div>
+              <div class="chip" data-group="n-quality" data-val="8k wallpaper">8k</div>
+              <div class="chip" data-group="n-quality" data-val="anatomically correct">정확한 해부학</div>
+            </div>
+          </div>
+
+          <div class="builder-card">
+            <div class="builder-card-title">✏️ 추가 태그</div>
+            <textarea id="nsfw-extra" placeholder="추가 태그를 쉼표로 구분해서 입력하세요" rows="3" style="font-size:12px;"></textarea>
+          </div>
+
+        </div>
+
+        <!-- Output -->
+        <div class="output-section">
+          <div class="output-header">
+            <div class="output-label">✅ POSITIVE PROMPT <span class="badge">NSFW</span></div>
+            <div class="output-actions">
+              <button class="btn-regen" onclick="generateNSFW()">🔄 재생성</button>
+              <button class="btn-copy nsfw" id="copyPosNsfw" onclick="copyText('nsfw-pos-out', 'copyPosNsfw')">복사</button>
+            </div>
+          </div>
+          <div class="output-text" id="nsfw-pos-out">← 옵션을 선택하면 프롬프트가 생성됩니다</div>
+        </div>
+
+        <div class="output-section">
+          <div class="output-header">
+            <div class="output-label">❌ NEGATIVE PROMPT <span class="badge">NSFW</span></div>
+            <div class="output-actions">
+              <button class="btn-copy nsfw" id="copyNegNsfw" onclick="copyText('nsfw-neg-out', 'copyNegNsfw')">복사</button>
+            </div>
+          </div>
+          <div class="output-text" id="nsfw-neg-out">—</div>
+        </div>
+
+        <div class="output-section">
+          <div class="output-header">
+            <div class="output-label">⚙️ 추천 ComfyUI 세팅</div>
+            <div class="output-actions">
+              <button class="btn-copy" id="copySettingNsfw" onclick="copyText('nsfw-setting-out', 'copySettingNsfw')">복사</button>
+            </div>
+          </div>
+          <div class="output-text" id="nsfw-setting-out">—</div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const selections = {}; // group -> Set of values
+let nsfwUnlocked = false;
+
+function loadSettings() {
+  const saved = localStorage.getItem('comfy_settings');
+  if (!saved) return;
+  try {
+    const s = JSON.parse(saved);
+    if (s.loraName) document.getElementById('loraName').value = s.loraName;
+    if (s.loraWeight) { document.getElementById('loraWeight').value = s.loraWeight; document.getElementById('loraWeightVal').textContent = s.loraWeight; }
+    if (s.ipadapterPath) document.getElementById('ipadapterPath').value = s.ipadapterPath;
+    if (s.charTags) document.getElementById('charTags').value = s.charTags;
+    if (s.negTags) document.getElementById('negTags').value = s.negTags;
+    if (s.checkpoint) document.getElementById('checkpoint').value = s.checkpoint;
+    if (s.sampler) document.getElementById('sampler').value = s.sampler;
+    if (s.scheduler) document.getElementById('scheduler').value = s.scheduler;
+    if (s.steps) { document.getElementById('steps').value = s.steps; document.getElementById('stepsVal').textContent = s.steps; }
+    if (s.cfg) { document.getElementById('cfg').value = s.cfg; document.getElementById('cfgVal').textContent = s.cfg; }
+    if (s.nsfwUnlocked) { nsfwUnlocked = true; document.getElementById('ageGate').style.display = 'none'; document.getElementById('nsfwBuilder').style.display = 'flex'; }
+  } catch(e) {}
+}
+
+function saveSettings() {
+  const s = {
+    loraName: document.getElementById('loraName').value,
+    loraWeight: document.getElementById('loraWeight').value,
+    ipadapterPath: document.getElementById('ipadapterPath').value,
+    charTags: document.getElementById('charTags').value,
+    negTags: document.getElementById('negTags').value,
+    checkpoint: document.getElementById('checkpoint').value,
+    sampler: document.getElementById('sampler').value,
+    scheduler: document.getElementById('scheduler').value,
+    steps: document.getElementById('steps').value,
+    cfg: document.getElementById('cfg').value,
+    nsfwUnlocked,
+  };
+  localStorage.setItem('comfy_settings', JSON.stringify(s));
+  showToast('✅ 설정이 저장됐어요!');
+}
+
+// ── CHIPS ───────────────────────────────────────────────
+document.querySelectorAll('.chip').forEach(chip => {
+  const group = chip.dataset.group;
+  const val = chip.dataset.val;
+  const isNsfw = group.startsWith('n-');
+
+  // Init selections
+  if (!selections[group]) selections[group] = new Set();
+  if (chip.classList.contains('selected') || chip.classList.contains('sfw-sel') || chip.classList.contains('nsfw-sel')) {
+    selections[group].add(val);
+  }
+
+  chip.addEventListener('click', () => {
+    // Single select groups
+    const singleGroups = ['style', 'n-style', 'n-level', 'pose', 'n-pose', 'expr', 'n-expr'];
+    if (singleGroups.includes(group)) {
+      document.querySelectorAll(`[data-group="${group}"]`).forEach(c => {
+        c.classList.remove('selected', 'sfw-sel', 'nsfw-sel');
+        selections[group].clear();
+      });
+    }
+
+    if (chip.classList.contains('selected') || chip.classList.contains('sfw-sel') || chip.classList.contains('nsfw-sel')) {
+      chip.classList.remove('selected', 'sfw-sel', 'nsfw-sel');
+      selections[group].delete(val);
+    } else {
+      chip.classList.add(isNsfw ? 'nsfw-sel' : 'sfw-sel');
+      selections[group].add(val);
+    }
+
+    // Auto-generate
+    if (isNsfw) generateNSFW();
+    else generateSFW();
+  });
+});
+
+// Also regenerate when extra textarea changes
+document.getElementById('sfw-extra').addEventListener('input', generateSFW);
+document.getElementById('nsfw-extra').addEventListener('input', generateNSFW);
+['loraName','loraWeight','charTags','negTags'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    generateSFW(); generateNSFW();
+  });
+});
+
+// ── GENERATE ────────────────────────────────────────────
+function getGroupTags(group) {
+  return selections[group] ? [...selections[group]] : [];
+}
+
+function buildPositive(groups, extraId) {
+  const loraName = document.getElementById('loraName').value.trim();
+  const loraWeight = document.getElementById('loraWeight').value;
+  const charTags = document.getElementById('charTags').value.trim();
+  const extra = document.getElementById(extraId).value.trim();
+
+  const parts = [];
+
+  // LoRA
+  if (loraName) parts.push(`<lora:${loraName}:${loraWeight}>`);
+
+  // Char fixed tags
+  if (charTags) parts.push(charTags);
+
+  // Selected option tags
+  groups.forEach(g => {
+    const tags = getGroupTags(g);
+    if (tags.length) parts.push(tags.join(', '));
+  });
+
+  // Extra
+  if (extra) parts.push(extra);
+
+  return parts.filter(Boolean).join(', ');
+}
+
+function buildNegative() {
+  const base = document.getElementById('negTags').value.trim();
+  const defaults = 'bad hands, extra fingers, missing fingers, deformed hands, bad anatomy, extra limbs, fused fingers, blurry, lowres, worst quality, low quality, jpeg artifacts, watermark, text, logo, signature';
+  const combined = [base, defaults].filter(Boolean).join(', ');
+  // Deduplicate
+  const tags = [...new Set(combined.split(',').map(t => t.trim()).filter(Boolean))];
+  return tags.join(', ');
+}
+
+function buildSettings() {
+  const ckpt = document.getElementById('checkpoint').value || 'your_checkpoint.safetensors';
+  const sampler = document.getElementById('sampler').value;
+  const scheduler = document.getElementById('scheduler').value;
+  const steps = document.getElementById('steps').value;
+  const cfg = document.getElementById('cfg').value;
+  const lora = document.getElementById('loraName').value;
+  const ipad = document.getElementById('ipadapterPath').value;
+
+  let out = `Checkpoint: ${ckpt}\nSampler: ${sampler} / Scheduler: ${scheduler}\nSteps: ${steps} / CFG: ${cfg}`;
+  if (lora) out += `\nLoRA: <lora:${lora}:${document.getElementById('loraWeight').value}>`;
+  if (ipad) out += `\nIP-Adapter 이미지: ${ipad}`;
+  return out;
+}
+
+function generateSFW() {
+  const groups = ['style', 'outfit', 'bg', 'pose', 'light', 'expr', 'quality'];
+  const pos = buildPositive(groups, 'sfw-extra');
+  const neg = buildNegative();
+  const setting = buildSettings();
+
+  document.getElementById('sfw-pos-out').textContent = pos || '(옵션을 선택하세요)';
+  document.getElementById('sfw-neg-out').textContent = neg;
+  document.getElementById('sfw-setting-out').textContent = setting;
+}
+
+function generateNSFW() {
+  if (!nsfwUnlocked) return;
+  const groups = ['n-style', 'n-level', 'n-outfit', 'n-pose', 'n-expr', 'n-bg', 'n-act', 'n-quality'];
+  const pos = buildPositive(groups, 'nsfw-extra');
+
+  const nsfwNeg = 'bad hands, extra fingers, missing fingers, deformed hands, bad anatomy, extra limbs, fused fingers, blurry, lowres, worst quality, low quality, jpeg artifacts, watermark, text, logo, signature, minor, child, loli, shota, underage';
+  const userNeg = document.getElementById('negTags').value.trim();
+  const neg = [...new Set([userNeg, nsfwNeg].join(', ').split(',').map(t => t.trim()).filter(Boolean))].join(', ');
+
+  const setting = buildSettings();
+
+  document.getElementById('nsfw-pos-out').textContent = pos || '(옵션을 선택하세요)';
+  document.getElementById('nsfw-neg-out').textContent = neg;
+  document.getElementById('nsfw-setting-out').textContent = setting;
+}
+
+// ── TABS ────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`.tab.${tab}`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+}
+
+// ── AGE GATE ────────────────────────────────────────────
+function confirmAge() {
+  nsfwUnlocked = true;
+  document.getElementById('ageGate').style.display = 'none';
+  document.getElementById('nsfwBuilder').style.display = 'flex';
+  saveSettings();
+}
+
+// ── COPY ────────────────────────────────────────────────
+function copyText(elId, btnId) {
+  const text = document.getElementById(elId).textContent;
+  if (!text || text.startsWith('←') || text === '—') { showToast('⚠️ 먼저 옵션을 선택하세요'); return; }
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(btnId);
+    const orig = btn.textContent;
+    btn.textContent = '✅ 복사됨';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1500);
+    showToast('📋 클립보드에 복사됐어요!');
+  });
+}
+
+// ── TOAST ────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── INIT ────────────────────────────────────────────────
+loadSettings();
+generateSFW();
+</script>
+</body>
+</html>

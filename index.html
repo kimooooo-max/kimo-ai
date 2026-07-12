@@ -1,9 +1,87 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content="0; url=./kitchen/" />
-    <title>kimo.ai</title>
-  </head>
-  <body></body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>kimo.ai</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181b;
+      --line: #2e2e36;
+      --ink: #f4f4f5;
+      --muted: #71717a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      gap: 32px;
+    }
+    .logo { font-size: 14px; font-weight: 900; color: var(--muted); letter-spacing: 0.1em; }
+    h1 { font-size: 36px; font-weight: 900; letter-spacing: -0.02em; }
+    .sub { font-size: 14px; color: var(--muted); }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      width: 100%;
+      max-width: 700px;
+    }
+    a.card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 28px 24px;
+      text-decoration: none;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    a.card:hover { transform: translateY(-4px); border-color: #52525b; }
+    .card-emoji { font-size: 36px; line-height: 1; }
+    .card-title { font-size: 17px; font-weight: 900; }
+    .card-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .card-badge {
+      display: inline-block;
+      font-size: 10px; font-weight: 800;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); color: var(--muted);
+      letter-spacing: 0.04em; margin-top: 4px; width: fit-content;
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">KIMO.AI</div>
+  <h1>무엇을 할까요?</h1>
+  <div class="cards">
+    <a class="card" href="./kitchen/">
+      <div class="card-emoji">🍳</div>
+      <div class="card-title">자취 부엌</div>
+      <div class="card-desc">오늘 저녁 메뉴 추천 + 냉장고 재료 관리 + 냉장고 요리</div>
+      <div class="card-badge">PWA</div>
+    </a>
+    <a class="card" href="./tamagotchi/">
+      <div class="card-emoji">🥚</div>
+      <div class="card-title">SD 다마고치</div>
+      <div class="card-desc">사진을 올리면 AI가 SD 캐릭터로 만들어서 같이 놀아요</div>
+      <div class="card-badge">Claude API</div>
+    </a>
+    <a class="card" href="./comfy-prompt/">
+      <div class="card-emoji">⚡</div>
+      <div class="card-title">ComfyUI 프롬프트</div>
+      <div class="card-desc">가상 캐릭터 고정값 + SFW/NSFW 프롬프트 생성기</div>
+      <div class="card-badge">ComfyUI</div>
+    </a>
+  </div>
+</body>
 </html>
