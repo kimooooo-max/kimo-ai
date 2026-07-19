@@ -1,111 +1,86 @@
 # 아이폰 자동진행 (맥에서 실행)
 
 아이폰은 iOS 보안 때문에 **폰 단독으로는** 다른 앱을 자동 터치할 수 없다(탈옥 제외).
-그래서 아이폰을 **맥에 USB로 연결**하고, 맥에서 이 파이썬 프로그램을 돌려서
-아이폰 화면을 캡처 → 인식 → 대신 터치한다.
+그래서 아이폰을 **맥에 USB로 연결**하고, 맥에서 이 프로그램을 돌려서
+아이폰 화면을 캡처 → 인식 → 대신 터치한다. (내부적으로 애플이 허용하는 WebDriverAgent 사용)
 
-내부적으로 **WebDriverAgent(WDA)** 를 사용한다(애플이 허용하는 자동화 방식).
-
----
-
-## 준비물
-
-- **맥(Mac)** + 아이폰 15 Pro Max + USB 케이블
-- **Xcode** (맥 App Store에서 설치)
-- **Python 3.9+**
-- 무료 Apple ID (개발자 계정 유료 가입 없이도 7일짜리 서명으로 가능)
+> **거의 자동화해 뒀습니다.** 아래 "한 번만"의 GUI 3단계는 애플 정책상 사람이 직접 해야 하는
+> 부분이고, 그 외 설치·빌드·실행은 스크립트가 다 합니다. 세팅 후엔 **매일 더블클릭 한 번**.
 
 ---
 
-## 1단계: 파이썬 준비
+## ✅ 한 번만 (최초 1회)
+
+### 1) 맥에서 준비 (GUI 2가지)
+- **Xcode 실행 → 메뉴 Xcode > Settings > Accounts → `+` → Apple ID 로그인**
+  (평소 쓰는 무료 애플 계정이면 됩니다. 유료 개발자 가입 불필요)
+
+### 2) 아이폰에서 준비 (GUI 1가지)
+- 아이폰 **설정 > 개인정보 보호 및 보안 > 개발자 모드 → 켜기** → 재시동
+  (iOS 16 이상. '개발자 모드' 항목이 안 보이면, 아래 setup 을 한 번 돌린 뒤 다시 보면 나타납니다)
+
+### 3) 세팅 스크립트 더블클릭
+- 아이폰을 USB로 맥에 연결 (아이폰에 뜨는 **'이 컴퓨터를 신뢰'** 누르기)
+- 이 폴더의 **`setup_mac.command`** 파일을 **더블클릭**
+  - 처음 더블클릭 시 "확인되지 않은 개발자" 경고가 뜨면:
+    마우스 우클릭 > **열기** 를 선택하면 실행됩니다.
+  - 필요한 도구 설치 → WebDriverAgent 를 아이폰에 자동 설치까지 진행됩니다(2~5분).
+- 끝나면 안내대로 아이폰에서 **설정 > 일반 > VPN 및 기기 관리 > (내 Apple ID) > 신뢰** 를 눌러줍니다.
+
+이걸로 세팅 끝!
+
+---
+
+## ▶️ 매일 쓰기 (이게 전부)
+
+1. 아이폰을 USB로 맥에 연결
+2. 게임을 **시험의 탑** 화면에 둔다
+3. 이 폴더의 **`run.command`** 를 **더블클릭**
+
+그러면 알아서 아이폰과 연결하고, 보상/확인/다음층/자동진행이 뜰 때마다 자동으로 눌러 준다.
+**멈추려면** 실행된 검은 창에서 **Control + C**, 또는 창을 닫으면 된다.
+
+> 무료 애플 계정으로 설치한 WebDriverAgent 는 7일이 지나면 만료된다.
+> 그럴 땐 `run.command` 가 자동으로 다시 설치를 시도하므로, 보통은 그냥 다시 더블클릭하면 된다.
+> 그래도 안 되면 `setup_mac.command` 를 한 번 더 실행.
+
+---
+
+## 실행 옵션 (선택)
+
+`run.command` 를 더블클릭하면 기본값으로 돈다. 값을 바꾸고 싶으면 터미널에서 직접:
 
 ```bash
 cd tower-auto/ios-mac
-python3 -m pip install -r requirements.txt
+./run.command --interval 1.5 --tap-delay 2.0   # 화면 확인 주기 / 탭 후 대기(초)
+./run.command --once                           # 한 번만 인식(디버그)
 ```
 
-먼저 기기 없이 인식이 되는지 테스트(맥만으로 가능):
+## 기기 없이 인식만 테스트 (맥만으로)
 
 ```bash
+cd tower-auto/ios-mac
 python3 autotouch.py --dry-run ../reference
 ```
 
-아래처럼 나오면 인식 로직은 정상:
-
-```
-7530.jpg -> reward_chest ...
-7531.jpg -> confirm_popup ...
-7532.jpg -> next_floor ...
-7533.jpg -> auto_progress ...
-```
+`7530->reward_chest, 7531->confirm_popup, 7532->next_floor, 7533->auto_progress` 로 나오면 인식 로직 정상.
 
 ---
 
-## 2단계: 아이폰에 WebDriverAgent 띄우기
+## 잘 안 될 때
 
-가장 표준적인 방법(Xcode 사용):
+- **아이폰을 못 찾음**: 케이블 연결 상태, 아이폰의 '이 컴퓨터를 신뢰' 확인 후 다시.
+- **WDA 실행 실패 / 연결 시간 초과**: 아이폰 `설정 > 일반 > VPN 및 기기 관리` 에서 앱 신뢰,
+  `개발자 모드` 켜짐 확인 후 `setup_mac.command` 다시 실행.
+- **Team ID 를 못 찾음**: Xcode 에 Apple ID 로그인이 됐는지 확인. 안내창에 Team ID(10자리)를
+  직접 붙여넣어도 된다(Xcode > Settings > Accounts 에서 팀 이름 옆에 표시).
+- **버튼을 잘 못 누름**: 상위 폴더 [`states.json`](../states.json) 의 `threshold` 조정
+  (못 잡으면 낮추고, 헛터치하면 올린다).
 
-1. WebDriverAgent 내려받기 (둘 중 하나)
-   - Appium 포함본: `~/.appium/.../WebDriverAgent` 또는
-   - 직접: `git clone https://github.com/appium/WebDriverAgent`
-2. `WebDriverAgent.xcodeproj` 를 Xcode로 연다.
-3. `WebDriverAgentRunner` 타겟 → **Signing & Capabilities** → 본인 Apple ID 팀 선택,
-   Bundle Identifier 를 고유하게(예: `com.본인이름.WebDriverAgentRunner`) 바꾼다.
-4. 아이폰을 USB로 연결하고, 실행 대상(기기)을 아이폰으로 선택.
-5. 메뉴 `Product > Test` (또는 ⌘U) → 아이폰에 WDA가 설치·실행된다.
-   - 아이폰 `설정 > 일반 > VPN 및 기기 관리` 에서 본인 개발자 앱을 **신뢰** 처리.
+문제가 나면 검은 창에 출력된 메시지, 또는 `~/.tower-auto/wda.log` 내용을 알려주면 도와드립니다.
 
-> 처음엔 좀 번거롭지만, 한 번 세팅하면 그다음엔 실행만 하면 된다.
-> WDA는 무료 계정 서명 기준 7일마다 다시 `Product > Test` 해줘야 한다.
+## 파일 설명
 
-## 3단계: 맥으로 포트 연결 (localhost:8100)
-
-아이폰의 WDA(포트 8100)를 맥으로 넘긴다. 아래 중 하나:
-
-```bash
-# 방법 A) libimobiledevice 의 iproxy
-brew install libimobiledevice
-iproxy 8100 8100
-
-# 방법 B) tidevice (파이썬)
-python3 -m pip install tidevice
-tidevice relay 8100 8100
-```
-
-브라우저에서 `http://localhost:8100/status` 를 열어 JSON이 나오면 연결 성공.
-
----
-
-## 4단계: 자동진행 실행
-
-아이폰을 **시험의 탑 화면**에 두고, 맥에서:
-
-```bash
-python3 autotouch.py
-```
-
-이제 보상/확인/다음층/자동진행 화면이 뜰 때마다 맥이 자동으로 아이폰을 터치한다.
-멈추려면 터미널에서 **Ctrl + C**.
-
-옵션:
-
-```bash
-python3 autotouch.py --interval 1.5 --tap-delay 2.0     # 확인 주기 / 탭 후 대기(초)
-python3 autotouch.py --url http://localhost:8100        # WDA 주소
-python3 autotouch.py --once                             # 한 번만 인식(디버그)
-```
-
----
-
-## 인식이 잘 안 될 때
-
-- 상위 폴더 [`states.json`](../states.json) 에서 조정:
-  - 못 잡으면 `threshold` 낮추기, 헛터치하면 올리기
-- 아이폰 15 Pro Max 가 아니어도 해상도는 자동 보정되지만,
-  많이 다르면 `templates/` 이미지를 본인 화면 스크린샷으로 다시 캡처하는 게 정확하다.
-
-## 참고
-
-- `autotouch.py` : 메인 루프
-- `matcher.py` : 화면 인식(안드로이드 앱과 동일한 개념)
-- `device_wda.py` : WDA로 아이폰 캡처/탭
+- `setup_mac.command` : 1회 세팅(도구 설치 + WDA 아이폰 설치)
+- `run.command` : 매일 실행(WDA 켜기 + 연결 + 자동진행)
+- `autotouch.py` : 메인 루프 / `matcher.py` : 화면 인식 / `device_wda.py` : 아이폰 캡처·탭
