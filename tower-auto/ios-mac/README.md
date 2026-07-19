@@ -24,10 +24,23 @@
 - 이 폴더의 **`setup_mac.command`** 파일을 **더블클릭**
   - 처음 더블클릭 시 "확인되지 않은 개발자" 경고가 뜨면:
     마우스 우클릭 > **열기** 를 선택하면 실행됩니다.
-  - 필요한 도구 설치 → WebDriverAgent 를 아이폰에 자동 설치까지 진행됩니다(2~5분).
-- 끝나면 안내대로 아이폰에서 **설정 > 일반 > VPN 및 기기 관리 > (내 Apple ID) > 신뢰** 를 눌러줍니다.
+  - 필요한 도구 설치 후, 중간에 **Xcode 가 자동으로 열립니다.**
+
+### 4) Xcode 에서 서명 지정 (스크립트 안내대로, 1회)
+setup 이 Xcode 를 열면서 안내 문구를 보여줍니다. 그대로:
+- 왼쪽 파란 **WebDriverAgent** → TARGETS 의 **WebDriverAgentRunner** → **Signing & Capabilities** 탭
+- **Automatically manage signing** 체크 → **Team** = 본인 **Personal Team** 선택
+- **Bundle Identifier** 를 유니크하게 변경 (스크립트가 예시 이름을 알려줍니다. 예: `com.내계정.wda.tower1234`)
+- 빨간 오류가 사라지고 **Xcode Managed Profile** 이 뜨면 완료 → 터미널로 돌아와 **엔터**
+- 그러면 WebDriverAgent 가 아이폰에 설치됩니다 (2~5분)
+
+### 5) 앱 신뢰
+- 설치되면 아이폰 **설정 > 일반 > VPN 및 기기 관리 > (내 Apple ID) > 신뢰**
 
 이걸로 세팅 끝!
+
+> 💡 왜 서명을 손으로? 무료 Apple 계정은 팀/번들ID 조합을 자동으로 못 고르는 경우가 있어,
+> Xcode 화면에서 한 번 지정해두는 게 가장 확실합니다. 한 번 해두면 그 설정이 저장돼요.
 
 ---
 

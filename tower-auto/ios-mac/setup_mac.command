@@ -98,56 +98,60 @@ done
 DEVNAME="$(detect_name)"; [ -n "$DEVNAME" ] || DEVNAME="아이폰"
 ok "연결됨: $DEVNAME  (UDID: $UDID)"
 
-# ── 5. Apple Team ID 감지 ──────────────────────────────────
-b "[6/6] Apple 개발팀(Team ID) 확인"
-# "Apple Development: 이름 (XXXXXXXXXX)" 형태에서 괄호 안 10자리 추출
-TEAM="$(security find-identity -v -p codesigning 2>/dev/null | grep -Eo '\(([A-Z0-9]{10})\)' | tr -d '()' | head -n1)"
-if [ -z "$TEAM" ]; then
-  warn "Team ID 자동 감지 실패. Xcode 에 Apple ID 로그인이 안 됐을 수 있어요."
-  echo "  Xcode > Settings > Accounts 에서 Apple ID 로그인 후,"
-  echo "  그 아래 팀 이름 옆의 10자리 ID(예: A1B2C3D4E5)를 아래에 붙여넣으세요."
-  read -r -p "  Team ID 입력 (모르면 그냥 엔터 후 README 참고): " TEAM
-fi
-[ -n "$TEAM" ] || die "Team ID 가 필요합니다. Xcode 에 Apple ID 로그인 후 다시 실행하세요."
-ok "Team ID: $TEAM"
-
-BUNDLE="com.$(id -un | tr -dc 'a-z0-9').wda.towerauto"
-[ "$BUNDLE" = "com..wda.towerauto" ] && BUNDLE="com.towerauto.user.wda"
-
-# ── WebDriverAgent 내려받기 ────────────────────────────────
-b "WebDriverAgent 내려받기"
+# ── 5. WebDriverAgent 내려받기 ─────────────────────────────
+b "[6/6] WebDriverAgent 준비 & 서명"
 if [ ! -d "$WDA_DIR/.git" ]; then
   rm -rf "$WDA_DIR"
   git clone --depth 1 https://github.com/appium/WebDriverAgent "$WDA_DIR" || die "WebDriverAgent 다운로드 실패(인터넷 확인)"
+  ok "WebDriverAgent 내려받음"
 else
-  ok "이미 받아둠 (건너뜀)"
+  ok "WebDriverAgent 이미 받아둠 (건너뜀)"
 fi
 WDA_PROJ="$WDA_DIR/WebDriverAgent.xcodeproj"
 [ -d "$WDA_PROJ" ] || die "WebDriverAgent 프로젝트를 찾을 수 없습니다: $WDA_PROJ"
 
-# ── 설정 저장 ──────────────────────────────────────────────
+# 추천 번들ID (유니크하게)
+SUGGEST_BUNDLE="com.$(id -un | tr -dc 'a-z0-9').wda.tower$((RANDOM%9000+1000))"
+
+# ── 설정 저장 (서명은 Xcode GUI에 맡기므로 TEAM/BUNDLE 강제 안 함) ──
 cat > "$CONF" <<EOF
 # 시험의 탑 자동진행 설정 (setup_mac.command 이 생성)
 UDID="$UDID"
-TEAM="$TEAM"
-BUNDLE="$BUNDLE"
 WDA_DIR="$WDA_DIR"
 WDA_PROJ="$WDA_PROJ"
 SCRIPT_DIR="$SCRIPT_DIR"
 EOF
 ok "설정 저장: $CONF"
 
-# ── WDA 최초 빌드·설치 (서명 자동) ─────────────────────────
+# ── Xcode 에서 서명 설정 (사람이 1회 GUI) ──────────────────
+b "Xcode 를 열어 서명을 설정합니다"
+open "$WDA_PROJ"
+cat <<MSG
+
+  방금 Xcode 가 열렸어요. 아래대로 '한 번만' 설정해주세요:
+
+   1) 왼쪽 위 파란 'WebDriverAgent' 아이콘 클릭
+   2) 가운데 TARGETS 에서  WebDriverAgentRunner  선택
+   3) 위쪽  'Signing & Capabilities'  탭 클릭
+   4) 'Automatically manage signing' 체크
+   5) Team  ->  (본인 Apple ID) Personal Team  선택
+   6) 'Bundle Identifier' 를 유니크하게 변경. 예:
+          $SUGGEST_BUNDLE
+   7) 빨간 오류가 사라지고 'Xcode Managed Profile' 이 뜨면 완료
+      (오류 'not available' 가 나면 번들ID 뒤 숫자를 바꿔 더 특이하게)
+
+MSG
+read -r -p "  위 설정을 마쳤으면 엔터를 누르세요... " _
+
+# ── WDA 빌드·설치 (GUI 서명 그대로 사용) ───────────────────
 b "아이폰에 WebDriverAgent 설치 (2~5분 소요, 처음 한 번만)"
-echo "  화면에 로그가 주르륵 지나가도 정상입니다. 잠시 기다려주세요..."
+echo "  아이폰 잠금을 풀어두세요. 로그가 주르륵 지나가도 정상입니다..."
 set +e
 xcodebuild \
   -project "$WDA_PROJ" \
   -scheme WebDriverAgentRunner \
   -destination "id=$UDID" \
   -allowProvisioningUpdates \
-  DEVELOPMENT_TEAM="$TEAM" \
-  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" \
   build-for-testing 2>&1 | tail -n 30
 RC=${PIPESTATUS[0]}
 set -e 2>/dev/null || true
@@ -157,9 +161,10 @@ if [ "${RC:-1}" -ne 0 ]; then
   cat <<'MSG'
 
   ┌ 해결 순서 ────────────────────────────────────────────────┐
-  │ 1) Xcode > Settings > Accounts 에 Apple ID 가 로그인돼 있나요? │
+  │ 1) Xcode 의 Signing 탭에서 Team 선택 + 유니크 번들ID 지정,     │
+  │    빨간 오류가 사라졌는지 확인                                 │
   │ 2) 아이폰: 설정 > 개인정보보호 및 보안 > 개발자 모드 → 켜기    │
-  │ 3) 다시 이 setup_mac.command 를 더블클릭 실행                 │
+  │ 3) 다시 이 setup_mac.command 를 실행                          │
   └──────────────────────────────────────────────────────────┘
 MSG
 else

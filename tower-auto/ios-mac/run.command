@@ -51,13 +51,13 @@ ok "아이폰 연결 확인"
 # ── WebDriverAgent 기동 (백그라운드) ───────────────────────
 b "아이폰에서 WebDriverAgent 켜는 중..."
 : > "$LOG"
+# 서명은 Xcode(GUI)에서 프로젝트에 저장된 설정을 그대로 사용한다.
+# (DEVELOPMENT_TEAM/PRODUCT_BUNDLE_IDENTIFIER 를 강제 지정하지 않음)
 xcodebuild \
   -project "$WDA_PROJ" \
   -scheme WebDriverAgentRunner \
   -destination "id=$UDID_NOW" \
   -allowProvisioningUpdates \
-  DEVELOPMENT_TEAM="$TEAM" \
-  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" \
   test >>"$LOG" 2>&1 &
 WDA_PID=$!
 
