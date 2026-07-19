@@ -1,0 +1,40 @@
+{
+  "_comment": "시험의 탑 자동 진행용 상태 정의. 좌표/영역은 아이폰 15 Pro Max 기준 픽셀(2796x1290). 다른 해상도는 자동 비율 변환됨. region=[x0,y0,x1,y1] 은 해당 템플릿을 찾을 화면 영역(속도/오탐 방지용, 생략 시 전체 화면).",
+  "reference_resolution": [2796, 1290],
+  "match_scale": 0.35,
+  "default_threshold": 0.72,
+  "states": [
+    {
+      "name": "confirm_popup",
+      "desc": "획득 보상 팝업 - 확인 버튼",
+      "template": "02_confirm.png",
+      "threshold": 0.78,
+      "tap": [1394, 1042],
+      "region": [1040, 890, 1760, 1190]
+    },
+    {
+      "name": "next_floor",
+      "desc": "VICTORY - 다음 층 버튼",
+      "template": "03_next_floor.png",
+      "threshold": 0.75,
+      "tap": [985, 695],
+      "region": [480, 540, 1420, 880]
+    },
+    {
+      "name": "auto_progress",
+      "desc": "전투 준비 - 자동진행 버튼",
+      "template": "04_auto.png",
+      "threshold": 0.75,
+      "tap": [2340, 1135],
+      "region": [1940, 950, 2720, 1250]
+    },
+    {
+      "name": "reward_chest",
+      "desc": "VICTORY - 보상 상자",
+      "template": "01_reward_chest.png",
+      "threshold": 0.72,
+      "tap": [1398, 743],
+      "region": [930, 430, 1840, 1090]
+    }
+  ]
+}

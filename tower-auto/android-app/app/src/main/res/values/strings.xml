@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">시험의 탑 자동진행</string>
+    <string name="accessibility_desc">게임 화면을 인식해 대신 터치(자동진행)합니다. 화면을 읽거나 개인정보를 수집하지 않으며, 지정된 버튼 위치만 탭합니다.</string>
+</resources>
