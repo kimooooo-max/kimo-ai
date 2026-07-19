@@ -35,9 +35,17 @@ trap cleanup EXIT INT TERM
 
 b "═══ 시험의 탑 자동진행 시작 ═══"
 
-# ── 아이폰 연결 확인 ───────────────────────────────────────
-UDID_NOW="$(idevice_id -l 2>/dev/null | head -n1)"
-[ -n "$UDID_NOW" ] || die "아이폰이 연결돼 있지 않습니다. USB로 연결 후 다시 실행하세요."
+# ── 아이폰 연결 확인 (iOS 17+ 는 xcrun 우선) ───────────────
+detect_udid() {
+  local u
+  u="$(xcrun xctrace list devices 2>/dev/null | sed '/== Simulators ==/q' \
+       | grep -Eo '\(([0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})\)' \
+       | tr -d '()' | head -n1)"
+  [ -z "$u" ] && u="$(idevice_id -l 2>/dev/null | head -n1)"
+  printf '%s' "$u"
+}
+UDID_NOW="$(detect_udid)"
+[ -n "$UDID_NOW" ] || die "아이폰이 연결돼 있지 않습니다. USB로 연결(잠금 해제) 후 다시 실행하세요."
 ok "아이폰 연결 확인"
 
 # ── WebDriverAgent 기동 (백그라운드) ───────────────────────
@@ -54,7 +62,12 @@ xcodebuild \
 WDA_PID=$!
 
 # ── 포트포워딩 (localhost:8100 -> 아이폰) ──────────────────
-iproxy 8100 8100 >/dev/null 2>&1 &
+# iOS 17+ 에서 안정적인 pymobiledevice3 우선, 없으면 iproxy 폴백.
+if python3 -c "import pymobiledevice3" >/dev/null 2>&1; then
+  python3 -m pymobiledevice3 usbmux forward 8100 8100 >/dev/null 2>&1 &
+else
+  iproxy 8100 8100 >/dev/null 2>&1 &
+fi
 IPROXY_PID=$!
 
 # ── WDA 준비될 때까지 대기 ─────────────────────────────────

@@ -66,16 +66,36 @@ $PY -m pip install --user -q -r "$SCRIPT_DIR/requirements.txt" || $PY -m pip ins
 ok "파이썬 라이브러리 준비됨"
 
 # ── 4. 아이폰 감지 ─────────────────────────────────────────
+# iOS 17+ 는 구버전 libimobiledevice 가 인식 못 하므로 애플 자체 도구(xcrun)를 우선 사용.
+detect_udid() {
+  local u
+  # 1) Xcode 스택 (iOS 17/18 확실)
+  u="$(xcrun xctrace list devices 2>/dev/null | sed '/== Simulators ==/q' \
+       | grep -Eo '\(([0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})\)' \
+       | tr -d '()' | head -n1)"
+  # 2) 폴백: libimobiledevice
+  [ -z "$u" ] && u="$(idevice_id -l 2>/dev/null | head -n1)"
+  printf '%s' "$u"
+}
+detect_name() {
+  xcrun xctrace list devices 2>/dev/null | sed '/== Simulators ==/q' \
+    | grep -E '\(([0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40})\)' \
+    | head -n1 | sed -E 's/ \([^()]*\) \([^()]*\)[[:space:]]*$//' | sed -E 's/^[[:space:]]+//'
+}
+
 b "[5/6] 아이폰 연결 확인"
 echo "  아이폰을 USB로 맥에 연결하고, 아이폰 화면의 '이 컴퓨터를 신뢰' 를 눌러주세요."
+echo "  (아이폰 잠금은 풀어두세요)"
 UDID=""
 for i in $(seq 1 30); do
-  UDID="$(idevice_id -l 2>/dev/null | head -n1)"
+  UDID="$(detect_udid)"
   [ -n "$UDID" ] && break
   sleep 1
 done
-[ -n "$UDID" ] || die "아이폰을 못 찾았습니다. 케이블/신뢰 확인 후 다시 실행하세요."
-DEVNAME="$(idevicename 2>/dev/null || echo 아이폰)"
+[ -n "$UDID" ] || die "아이폰을 못 찾았습니다.
+  - USB 케이블이 '데이터 전송용'인지, 아이폰 잠금이 풀렸는지, '이 컴퓨터를 신뢰'를 눌렀는지 확인하세요.
+  - 터미널에서  xcrun xctrace list devices  를 쳐서 아이폰이 보이는지 확인해보세요."
+DEVNAME="$(detect_name)"; [ -n "$DEVNAME" ] || DEVNAME="아이폰"
 ok "연결됨: $DEVNAME  (UDID: $UDID)"
 
 # ── 5. Apple Team ID 감지 ──────────────────────────────────
